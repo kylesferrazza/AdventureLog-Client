@@ -28,10 +28,14 @@ jobs:
       TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-      ARCHIVE: ${{ runner.temp }}/AdventureLog.xcarchive
-      ASC_KEY_PATH: ${{ runner.temp }}/AuthKey.p8
+      HAS_ASC_KEY: ${{ secrets.ASC_KEY_P8 != '' }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Set paths
+        run: |
+          echo "ARCHIVE=$RUNNER_TEMP/AdventureLog.xcarchive" >> "$GITHUB_ENV"
+          echo "ASC_KEY_PATH=$RUNNER_TEMP/AuthKey.p8" >> "$GITHUB_ENV"
 
       - name: Check configuration
         if: env.UPLOAD == 'true'
@@ -40,7 +44,7 @@ jobs:
           for v in BUNDLE_ID TEAM_ID ASC_KEY_ID ASC_ISSUER_ID; do
             [ -n "${!v}" ] || missing+=("$v")
           done
-          [ -n '${{ secrets.ASC_KEY_P8 }}' ] || missing+=(ASC_KEY_P8)
+          [ "$HAS_ASC_KEY" = true ] || missing+=(ASC_KEY_P8)
           if [ ${#missing[@]} -gt 0 ]; then
             echo "::error::Missing repository variables/secrets: ${missing[*]}"
             exit 1
