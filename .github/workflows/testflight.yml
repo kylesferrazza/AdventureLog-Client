@@ -19,7 +19,7 @@ concurrency:
 jobs:
   testflight:
     name: Build and upload to TestFlight
-    runs-on: macos-15
+    runs-on: macos-latest
     timeout-minutes: 120
     env:
       # Upload only when the App Store Connect key is configured; pull requests get no secrets.
