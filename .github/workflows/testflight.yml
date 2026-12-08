@@ -20,7 +20,7 @@ jobs:
   # Runs all of the third-party build (Gradle, Kotlin/Native, Xcode script phases) with no secrets.
   build:
     name: Build
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     timeout-minutes: 120
     env:
       BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID }}
@@ -104,7 +104,7 @@ jobs:
     name: Upload to TestFlight
     needs: build
     if: github.event_name != 'pull_request'
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     timeout-minutes: 60
     environment: testflight
     env:
