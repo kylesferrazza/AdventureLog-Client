@@ -17,46 +17,33 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  testflight:
-    name: Build and upload to TestFlight
+  # Runs all of the third-party build (Gradle, Kotlin/Native, Xcode script phases) with no secrets.
+  build:
+    name: Build
     runs-on: macos-latest
     timeout-minutes: 120
     env:
-      # Upload only when the App Store Connect key is configured; pull requests get no secrets.
-      UPLOAD: ${{ github.event_name != 'pull_request' && secrets.ASC_KEY_P8 != '' }}
       BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID }}
       TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
-      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Set paths
-        run: |
-          echo "ARCHIVE=$RUNNER_TEMP/AdventureLog.xcarchive" >> "$GITHUB_ENV"
-          echo "ASC_KEY_PATH=$RUNNER_TEMP/AuthKey.p8" >> "$GITHUB_ENV"
+        run: echo "ARCHIVE=$RUNNER_TEMP/AdventureLog.xcarchive" >> "$GITHUB_ENV"
 
-      - name: Check configuration
-        if: env.UPLOAD == 'true'
-        run: |
-          missing=()
-          for v in BUNDLE_ID TEAM_ID ASC_KEY_ID ASC_ISSUER_ID; do
-            [ -n "${!v}" ] || missing+=("$v")
-          done
-          if [ ${#missing[@]} -gt 0 ]; then
-            echo "::error::Missing repository variables/secrets: ${missing[*]}"
-            exit 1
-          fi
-
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:
           distribution: temurin
           java-version: '17'
 
-      - uses: gradle/actions/setup-gradle@v3
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
+        with:
+          validate-wrappers: true
 
       # Every module applies an Android plugin, so Gradle needs an SDK even for the iOS framework.
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3.2.2
         with:
           packages: 'platform-tools'
 
@@ -92,27 +79,73 @@ jobs:
             ${TEAM_ID:+DEVELOPMENT_TEAM="$TEAM_ID"} \
             CODE_SIGNING_ALLOWED=NO
 
-      - name: Package unsigned IPA
+      - name: Package archive and unsigned IPA
         run: |
           mkdir -p "$RUNNER_TEMP/ipa/Payload"
           cp -R "$ARCHIVE"/Products/Applications/*.app "$RUNNER_TEMP/ipa/Payload/"
           (cd "$RUNNER_TEMP/ipa" && zip -qry "$RUNNER_TEMP/AdventureLog-unsigned.ipa" Payload)
+          # tar keeps the permissions and symlinks that artifact zips drop.
+          tar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/xcarchive.tgz" AdventureLog.xcarchive
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: AdventureLog-unsigned-ipa
           path: ${{ runner.temp }}/AdventureLog-unsigned.ipa
           retention-days: 30
 
-      - name: Write App Store Connect API key
-        if: env.UPLOAD == 'true'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: xcarchive
+          path: ${{ runner.temp }}/xcarchive.tgz
+          retention-days: 3
+
+  # Only signs and uploads the finished archive; checks out and runs none of the repository's code.
+  upload:
+    name: Upload to TestFlight
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: macos-latest
+    timeout-minutes: 60
+    environment: testflight
+    env:
+      TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+    steps:
+      - name: Check configuration
+        id: config
         env:
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-        run: printf '%s\n' "$ASC_KEY_P8" > "$ASC_KEY_PATH"
+          HAS_KEY: ${{ secrets.ASC_KEY_P8 != '' && secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' }}
+        run: |
+          if [ "$HAS_KEY" != true ]; then
+            echo "::notice::No App Store Connect key configured; skipping the TestFlight upload."
+            echo "upload=false" >> "$GITHUB_OUTPUT"
+          elif [ -z "$TEAM_ID" ]; then
+            echo "::error::Repository variable APPLE_TEAM_ID is not set."
+            exit 1
+          else
+            echo "upload=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        if: steps.config.outputs.upload == 'true'
+        with:
+          name: xcarchive
+          path: ${{ runner.temp }}
 
       - name: Sign and upload to TestFlight
-        if: env.UPLOAD == 'true'
+        if: steps.config.outputs.upload == 'true'
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: |
+          tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/xcarchive.tgz"
+          xcode=$(find /Applications -maxdepth 1 -name "Xcode_26*.app" | sort -V | tail -1)
+          sudo xcode-select -s "$xcode"
+
+          key="$RUNNER_TEMP/AuthKey.p8"
+          trap 'rm -f "$key"' EXIT
+          (umask 077 && printf '%s\n' "$ASC_KEY_P8" > "$key")
+
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -128,15 +161,12 @@ jobs:
           </dict>
           </plist>
           PLIST
+
           xcodebuild -exportArchive \
-            -archivePath "$ARCHIVE" \
+            -archivePath "$RUNNER_TEMP/AdventureLog.xcarchive" \
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
             -exportPath "$RUNNER_TEMP/export" \
             -allowProvisioningUpdates \
-            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyPath "$key" \
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"
-
-      - name: Remove API key
-        if: always()
-        run: rm -f "$ASC_KEY_PATH"
