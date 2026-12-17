@@ -80,6 +80,9 @@ struct CalendarView: View {
                 TripView(collectionId: event.collectionId ?? event.resourceId, name: event.tripName, subtitle: event.days)
             }
         }
+        // What was opened may have been edited, moving it to another day: read the days again on
+        // the way back.
+        .onChange(of: opened) { _, now in if now == nil { vm.load() } }
         .refreshable { vm.load() }
         .task { for await s in vm.uiState { state = s } }
     }
