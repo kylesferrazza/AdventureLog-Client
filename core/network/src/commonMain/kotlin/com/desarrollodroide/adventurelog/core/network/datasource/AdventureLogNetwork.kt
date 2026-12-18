@@ -502,6 +502,9 @@ interface AdventureLogNetwork {
     /** Take an entry off its day, leaving the item itself alone. */
     suspend fun deleteItineraryEntry(collectionId: String, entryId: String)
 
+    /** Move an entry to day [dayIndex] of a trip planned by numbered days, keeping its times. */
+    suspend fun moveItineraryEntry(collectionId: String, entryId: String, dayIndex: Int)
+
     /**
      * Places near a point that are not in the account yet. Either the coordinates or [place] must
      * be given; the server geocodes the latter.

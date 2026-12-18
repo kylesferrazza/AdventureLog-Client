@@ -254,6 +254,7 @@ abstract class AdventureLogNetworkStub : AdventureLogNetwork {
         order: Int
     ): ItineraryEntry = unused()
     override suspend fun deleteItineraryEntry(collectionId: String, entryId: String): Unit = unused()
+    override suspend fun moveItineraryEntry(collectionId: String, entryId: String, dayIndex: Int): Unit = unused()
     override suspend fun getRecommendations(
         latitude: Double?,
         longitude: Double?,

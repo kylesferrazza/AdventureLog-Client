@@ -127,6 +127,9 @@ interface CollectionsRepository {
     /** Take an entry off its day. The item itself stays in the collection. */
     suspend fun deleteItineraryEntry(collectionId: String, entryId: String): Either<ApiResponse, Unit>
 
+    /** Move an entry to day [dayIndex] (1-based) of a trip planned by numbered days, keeping its times. */
+    suspend fun moveItineraryEntry(collectionId: String, entryId: String, dayIndex: Int): Either<ApiResponse, Unit>
+
     suspend fun refreshCollections(): Either<ApiResponse, List<UltraSlimCollection>>
 
     suspend fun deleteCollection(collectionId: String): Either<ApiResponse, Unit>

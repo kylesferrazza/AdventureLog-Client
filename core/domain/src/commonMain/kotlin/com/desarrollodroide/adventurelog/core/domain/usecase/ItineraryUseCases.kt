@@ -55,6 +55,16 @@ class DeleteItineraryEntryUseCase(
         }
 }
 
+class MoveItineraryEntryUseCase(
+    private val collectionsRepository: CollectionsRepository
+) {
+    suspend operator fun invoke(collectionId: String, entryId: String, dayIndex: Int): Either<String, Unit> =
+        when (val result = collectionsRepository.moveItineraryEntry(collectionId, entryId, dayIndex)) {
+            is Either.Right -> Either.Right(Unit)
+            is Either.Left -> Either.Left(result.value.itineraryMessage())
+        }
+}
+
 private fun ApiResponse.itineraryMessage(): String = when (this) {
     is ApiResponse.IOException -> CANT_REACH_SERVER
     is ApiResponse.HttpError -> "Could not change the itinerary, try again later"
