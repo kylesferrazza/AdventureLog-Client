@@ -138,7 +138,8 @@ struct TripView: View {
                 LodgingFormView(collectionId: collectionId, collectionName: tripName, lodgingId: id, onSaved: reload,
                                 onDelete: id.map { id in { vm.deleteLodging(lodgingId: id) } })
             case .note(let id):
-                NoteFormView(collectionId: collectionId, collectionName: tripName, noteId: id, onSaved: reload,
+                NoteFormView(collectionId: collectionId, collectionName: tripName, noteId: id,
+                             onSaved: { date in if let id { vm.noteSaved(noteId: id, date: date) } else { reload() } },
                              onDelete: id.map { id in { vm.deleteNote(noteId: id) } })
             case .checklist(let id):
                 ChecklistFormView(collectionId: collectionId, collectionName: tripName, checklistId: id, onSaved: reload,

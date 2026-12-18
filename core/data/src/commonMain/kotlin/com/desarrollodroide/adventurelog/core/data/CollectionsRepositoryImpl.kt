@@ -484,6 +484,11 @@ class CollectionsRepositoryImpl(
             networkDataSource.deleteItineraryEntry(collectionId, entryId)
         }
 
+    override suspend fun moveItineraryEntry(collectionId: String, entryId: String, dayIndex: Int): Either<ApiResponse, Unit> =
+        noteCall {
+            networkDataSource.moveItineraryEntry(collectionId, entryId, dayIndex)
+        }
+
     /**
      * The note, checklist and lodging calls differ only in the line that talks to the network; the twenty lines of
      * error mapping around them are identical, and three copies of it is three places to fix the

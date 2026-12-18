@@ -16,6 +16,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.delete
 import io.ktor.client.request.headers
+import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
@@ -123,6 +124,29 @@ internal class KtorItineraryApi(
             throw HttpException(
                 response.status.value,
                 "Failed to take it off the day: ${response.status}"
+            )
+        }
+    }
+
+    @Serializable
+    private data class MoveRequest(@SerialName("day_index") val dayIndex: Int)
+
+    override suspend fun moveItineraryEntry(collectionId: String, entryId: String, dayIndex: Int) {
+        val session = sessionProvider()
+        val url = "${session.baseUrl}/api/collections/$collectionId/itinerary-items/$entryId/"
+        logger.d { "Moving an itinerary entry at: $url" }
+
+        val response = httpClient.patch(url) {
+            contentType(ContentType.Application.Json)
+            headers { commonHeaders(session.sessionToken) }
+            setBody(MoveRequest(dayIndex))
+        }
+
+        if (!response.status.isSuccess()) {
+            logger.e { "Failed to move the itinerary entry: ${response.status}" }
+            throw HttpException(
+                response.status.value,
+                "Failed to move it to another day: ${response.status}"
             )
         }
     }

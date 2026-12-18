@@ -24,4 +24,10 @@ interface ItineraryApi {
 
     /** Takes an entry off its day. The item itself is untouched - only the placing is removed. */
     suspend fun deleteItineraryEntry(collectionId: String, entryId: String)
+
+    /**
+     * Moves an entry to day [dayIndex] (1-based) of a trip planned by numbered days, keeping its
+     * times. Only server 0.14 plans by numbered days.
+     */
+    suspend fun moveItineraryEntry(collectionId: String, entryId: String, dayIndex: Int)
 }

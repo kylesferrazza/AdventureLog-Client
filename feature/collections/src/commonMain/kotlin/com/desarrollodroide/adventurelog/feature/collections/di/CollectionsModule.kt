@@ -47,6 +47,7 @@ val collectionsModule = module {
             autoGenerateItineraryUseCase = get(),
             addItineraryEntryUseCase = get(),
             deleteItineraryEntryUseCase = get(),
+            moveItineraryEntryUseCase = get(),
             duplicateLocationUseCase = get(),
             getShareImageUseCase = get(),
             removeLocationFromCollectionUseCase = get(),

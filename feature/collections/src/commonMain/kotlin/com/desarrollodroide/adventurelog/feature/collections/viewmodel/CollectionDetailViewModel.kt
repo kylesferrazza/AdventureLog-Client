@@ -19,6 +19,7 @@ import com.desarrollodroide.adventurelog.core.model.Collection
 import com.desarrollodroide.adventurelog.core.model.UltraSlimCollection
 import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionTab
 import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionView
+import com.desarrollodroide.adventurelog.feature.collections.ui.state.dayOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,6 +33,7 @@ import com.desarrollodroide.adventurelog.core.domain.usecase.DeleteNoteUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.AddItineraryEntryUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.AutoGenerateItineraryUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.DeleteItineraryEntryUseCase
+import com.desarrollodroide.adventurelog.core.domain.usecase.MoveItineraryEntryUseCase
 import com.desarrollodroide.adventurelog.core.model.ItineraryItemKind
 
 data class CollectionDetailUiState(
@@ -76,6 +78,7 @@ class CollectionDetailViewModel(
     private val autoGenerateItineraryUseCase: AutoGenerateItineraryUseCase,
     private val addItineraryEntryUseCase: AddItineraryEntryUseCase,
     private val deleteItineraryEntryUseCase: DeleteItineraryEntryUseCase,
+    private val moveItineraryEntryUseCase: MoveItineraryEntryUseCase,
     private val duplicateLocationUseCase: DuplicateLocationUseCase,
     private val getShareImageUseCase: GetShareImageUseCase,
     private val removeLocationFromCollectionUseCase: RemoveLocationFromCollectionUseCase,
@@ -219,6 +222,31 @@ class CollectionDetailViewModel(
                 is Either.Right -> loadCollection(collection.id)
             }
             _itineraryWorking.value = false
+        }
+    }
+
+    /**
+     * Reads the trip again after note [noteId] was saved with [date], first moving it to that day
+     * on a trip planned by numbered days. The server keeps such a note on the day it was on, so
+     * without this the plan and the note disagree. A note on more than one day, or dated outside
+     * the trip, stays where it is.
+     */
+    fun noteSaved(noteId: String, date: String) {
+        val collection = _uiState.value.collection ?: return
+        val start = dayOf(collection.startDate)
+        val day = dayOf(date)
+        val index = if (start != null && day != null) (day.toEpochDays() - start.toEpochDays()).toInt() + 1 else null
+        val days = collection.itineraryDays.count { it.index != null }
+        val placed = collection.itinerary.filter { it.kind == ItineraryItemKind.NOTE && it.itemId == noteId && !it.isGlobal }
+        val entry = placed.singleOrNull()?.takeIf { it.dayIndex != null && index != null && index in 1..days && it.dayIndex != index }
+        viewModelScope.launch {
+            if (entry != null && index != null) {
+                _itineraryWorking.value = true
+                val result = moveItineraryEntryUseCase(collection.id, entry.id, index)
+                if (result is Either.Left) _deleteState.update { DeleteState.Error(result.value) }
+                _itineraryWorking.value = false
+            }
+            loadCollection(collection.id)
         }
     }
 

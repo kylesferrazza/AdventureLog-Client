@@ -7,7 +7,8 @@ struct NoteFormView: View {
     let collectionId: String
     let collectionName: String
     var noteId: String?
-    let onSaved: () -> Void
+    /// Given the day it was saved with, "" for none.
+    let onSaved: (String) -> Void
     /// Deletes the one being edited; nil for a new one.
     var onDelete: (() -> Void)? = nil
 
@@ -59,7 +60,7 @@ struct NoteFormView: View {
                     name = s.name; content = s.content; date = s.date; isPublic = s.isPublic
                     seeded = true
                 }
-                if s.saved { onSaved(); dismiss() }
+                if s.saved { onSaved(s.date); dismiss() }
             }
         }
     }

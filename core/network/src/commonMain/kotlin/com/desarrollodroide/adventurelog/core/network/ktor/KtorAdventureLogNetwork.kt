@@ -966,6 +966,11 @@ class KtorAdventureLogNetwork(
         itineraryDataSource.deleteItineraryEntry(collectionId, entryId)
     }
 
+    override suspend fun moveItineraryEntry(collectionId: String, entryId: String, dayIndex: Int) {
+        ensureInitialized()
+        itineraryDataSource.moveItineraryEntry(collectionId, entryId, dayIndex)
+    }
+
     override suspend fun getRecommendations(
         latitude: Double?,
         longitude: Double?,
